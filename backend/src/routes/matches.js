@@ -9,8 +9,8 @@ function matchSettings(input = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new HttpError(400, 'Match settings must be an object.');
   }
-  const bestOf = input.bestOf === undefined ? 3 : requireInteger(input.bestOf, 'Best of', 3, 5);
-  if (bestOf !== 3 && bestOf !== 5) throw new HttpError(400, 'Best of must be 3 or 5.');
+  const bestOf = input.bestOf === undefined ? 3 : requireInteger(input.bestOf, 'Match length', 1, 5);
+  if (![1, 3, 5].includes(bestOf)) throw new HttpError(400, 'Match length must be 1, 3, or 5 sets.');
   return {
     bestOf,
     pointsPerSet: input.pointsPerSet === undefined

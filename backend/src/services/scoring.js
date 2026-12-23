@@ -112,7 +112,7 @@ export function changeScore(id, side, delta) {
 
   let status = 'in-progress';
   let winner = null;
-  const target = state.currentSet === match.settings.bestOf
+  const target = match.settings.bestOf > 1 && state.currentSet === match.settings.bestOf
     ? match.settings.tieBreakPoints
     : match.settings.pointsPerSet;
   const lead = state.scoreA - state.scoreB;
