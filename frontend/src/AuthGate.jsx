@@ -89,7 +89,7 @@ function AuthGate() {
           <div className="auth-perks">
             <div className="auth-perk"><span><Zap size={15} /></span><div><strong>Live scoring</strong><small>Every rally, right on time.</small></div></div>
             <div className="auth-perk"><span><Trophy size={15} /></span><div><strong>Tournament ready</strong><small>Fixtures and standings in sync.</small></div></div>
-            <div className="auth-perk"><span><LockKeyhole size={15} /></span><div><strong>Your matches, yours</strong><small>Saved securely to your account.</small></div></div>
+            <div className="auth-perk"><span><LockKeyhole size={15} /></span><div><strong>Your matches, yours</strong><small>Match data stays on this device.</small></div></div>
           </div>
 
           <div className="auth-match-card" aria-hidden="true">
@@ -105,6 +105,7 @@ function AuthGate() {
 
         <section className="auth-panel-wrap" aria-label="Account access">
           <div className="auth-panel">
+            <div className="auth-panel-view" key={view}>
             {view === 'welcome' ? (
               <div className="auth-welcome">
                 <div className="auth-panel-symbol"><Sparkles size={20} /></div>
@@ -146,9 +147,16 @@ function AuthGate() {
                     />
                   )}
                 </div>
+                <div className="auth-switch">
+                  {view === 'sign-up' ? 'Already have an account?' : 'New to Volley?'}
+                  <button type="button" onClick={() => navigate(view === 'sign-up' ? 'sign-in' : 'sign-up')}>
+                    {view === 'sign-up' ? 'Sign in' : 'Create account'}
+                  </button>
+                </div>
                 <div className="auth-panel-foot"><LockKeyhole size={12} /> ENCRYPTED AUTHENTICATION BY CLERK</div>
               </>
             )}
+            </div>
           </div>
           <div className="auth-panel-caption"><UsersRound size={14} /> MADE FOR THE ONES WHO SHOW UP.</div>
         </section>

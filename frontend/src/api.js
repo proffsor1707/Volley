@@ -3,9 +3,19 @@ async function request(path, options = {}) {
     headers: { 'Content-Type': 'application/json' },
     ...options
   });
-  const payload = await response.json().catch(() => ({}));
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    if (!response.ok) throw new Error(`Request failed (${response.status}).`);
+    throw new Error('The server returned an invalid response.');
+  }
+  if (!payload || typeof payload !== 'object') {
+    if (!response.ok) throw new Error(`Request failed (${response.status}).`);
+    throw new Error('The server returned an invalid response.');
+  }
   if (!response.ok) {
-    throw new Error(payload.error || `Request failed (${response.status}).`);
+    throw new Error(typeof payload.error === 'string' ? payload.error : `Request failed (${response.status}).`);
   }
   return payload;
 }

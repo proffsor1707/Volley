@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, Award, ChevronRight, CircleHelp, Clock3, Plus, RotateCcw,
-  Shield, Sparkles, Trophy, Volleyball, Zap
+  ArrowLeft, ArrowRight, Award, Check, ChevronRight, CircleHelp, Clock3, Download, Moon, Plus,
+  RotateCcw, Settings as SettingsIcon, Shield, Sparkles, Sun, Trophy, Volleyball, Zap
 } from 'lucide-react';
 import { UserButton } from '@clerk/react';
 import { api } from './api.js';
+import { subscribeToInstallPrompt, takeInstallPrompt } from './pwaInstall.js';
 
 const initialSettings = {
   bestOf: 3,
@@ -12,6 +13,30 @@ const initialSettings = {
   tieBreakPoints: 15,
   winBy: 2
 };
+const preferencesKey = 'volley.preferences';
+
+function readPreferences() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(preferencesKey) || '{}');
+    const savedSettings = saved.settings || {};
+    const boundedInteger = (value, minimum, maximum, fallback) => {
+      const number = Number(value);
+      return Number.isInteger(number) && number >= minimum && number <= maximum ? number : fallback;
+    };
+    const bestOf = Number(savedSettings.bestOf);
+    return {
+      theme: saved.theme === 'light' ? 'light' : 'dark',
+      settings: {
+        bestOf: [1, 3, 5].includes(bestOf) ? bestOf : initialSettings.bestOf,
+        pointsPerSet: boundedInteger(savedSettings.pointsPerSet, 5, 99, initialSettings.pointsPerSet),
+        tieBreakPoints: boundedInteger(savedSettings.tieBreakPoints, 5, 99, initialSettings.tieBreakPoints),
+        winBy: boundedInteger(savedSettings.winBy, 2, 10, initialSettings.winBy)
+      }
+    };
+  } catch {
+    return { theme: 'dark', settings: { ...initialSettings } };
+  }
+}
 
 function formatDate(value) {
   return new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -22,6 +47,13 @@ function parsePlayers(value) {
 }
 
 function App() {
+  const [preferences, setPreferences] = useState(readPreferences);
+  const [settingsDraft, setSettingsDraft] = useState(() => readPreferences().settings);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [installMessage, setInstallMessage] = useState('');
+  const [isAppInstalled, setIsAppInstalled] = useState(
+    () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
+  );
   const [screen, setScreen] = useState('home');
   const [matches, setMatches] = useState([]);
   const [tournaments, setTournaments] = useState([]);
@@ -37,7 +69,7 @@ function App() {
     teamB: '',
     playersA: '',
     playersB: '',
-    settings: { ...initialSettings }
+    settings: { ...readPreferences().settings }
   });
   const [tournamentForm, setTournamentForm] = useState({
     name: '',
@@ -63,6 +95,29 @@ function App() {
     loadOverview();
   }, [loadOverview]);
 
+  useEffect(() => {
+    const handleAppInstalled = () => {
+      takeInstallPrompt();
+      setIsAppInstalled(true);
+      setInstallMessage('Volley was installed successfully.');
+    };
+
+    const unsubscribe = subscribeToInstallPrompt(setInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(preferencesKey, JSON.stringify(preferences));
+    } catch {
+      setError('Could not save your preferences in this browser. Check storage availability and try again.');
+    }
+  }, [preferences]);
+
   const navigateHome = async () => {
     setScreen('home');
     setTournamentData(null);
@@ -84,14 +139,14 @@ function App() {
       });
       setActiveMatch(match);
       setScreen('scorer');
+      setMatches((current) => [match, ...current]);
       setForm({
         teamA: '',
         teamB: '',
         playersA: '',
         playersB: '',
-        settings: { ...initialSettings }
+        settings: { ...preferences.settings }
       });
-      loadOverview();
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -111,8 +166,12 @@ function App() {
       });
       setTournamentData(created);
       setScreen('tournament');
+      setTournaments((current) => [{
+        ...created.tournament,
+        matchCount: created.matches.length,
+        completedCount: created.matches.filter((match) => match.status === 'completed').length
+      }, ...current]);
       setTournamentForm({ name: '', format: 'round-robin', teams: '' });
-      loadOverview();
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -149,6 +208,9 @@ function App() {
     try {
       const updated = await api.score(activeMatch.id, side, delta);
       setActiveMatch(updated);
+      if (!updated.tournamentId) {
+        setMatches((current) => current.map((match) => match.id === updated.id ? updated : match));
+      }
       if (updated.state.sets.length > oldSetCount) {
         setNotice(updated.status === 'completed' ? 'Match point. What a finish!' : 'Set secured!');
         window.setTimeout(() => setNotice(''), 2600);
@@ -170,6 +232,9 @@ function App() {
     try {
       const updated = await api.undo(activeMatch.id);
       setActiveMatch(updated);
+      if (!updated.tournamentId) {
+        setMatches((current) => current.map((match) => match.id === updated.id ? updated : match));
+      }
       if (updated.tournamentId) {
         setTournamentData(await api.tournament(updated.tournamentId));
       }
@@ -194,6 +259,36 @@ function App() {
     }));
   };
 
+  const updateSettingsDraft = (key, value) => {
+    setSettingsDraft((current) => ({ ...current, [key]: Number(value) }));
+  };
+
+  const saveSettings = (event) => {
+    event.preventDefault();
+    const nextPreferences = { ...preferences, settings: settingsDraft };
+    setPreferences(nextPreferences);
+    setForm((current) => ({ ...current, settings: { ...settingsDraft } }));
+  };
+
+  const handleInstall = async () => {
+    const promptEvent = takeInstallPrompt();
+    if (!promptEvent) {
+      setInstallMessage('To install Volley, open your browser menu and choose Install app or Add to Home Screen.');
+      return;
+    }
+
+    try {
+      await promptEvent.prompt();
+      const { outcome } = await promptEvent.userChoice;
+      setInstallMessage(outcome === 'accepted'
+        ? 'Volley installation started.'
+        : 'Installation cancelled. You can install Volley from your browser menu.');
+      if (outcome === 'accepted') setIsAppInstalled(true);
+    } catch {
+      setError('Could not open the install prompt. Try installing Volley from your browser menu.');
+    }
+  };
+
   const pageHeader = (eyebrow, title, action = null) => (
     <header className="page-header">
       <div>
@@ -205,7 +300,7 @@ function App() {
   );
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={preferences.theme}>
       <aside className="sidebar">
         <button className="brand" type="button" onClick={navigateHome} aria-label="Volley home">
           <span className="brand-mark"><Volleyball size={23} strokeWidth={2.2} /></span>
@@ -213,16 +308,19 @@ function App() {
         </button>
         <div className="sidebar-label">WORKSPACE</div>
         <nav className="side-nav" aria-label="Main navigation">
-          <button className={screen === 'home' ? 'nav-item active' : 'nav-item'} onClick={navigateHome}>
-            <Shield size={17} /> Overview
+          <button className={screen === 'home' ? 'nav-item active' : 'nav-item'} onClick={navigateHome} aria-label="Overview" title="Overview">
+            <Shield size={17} /><span>Overview</span>
           </button>
-          <button className={screen === 'history' ? 'nav-item active' : 'nav-item'} onClick={() => { setError(''); setScreen('history'); }}>
-            <Clock3 size={17} /> Match history
+          <button className={screen === 'history' ? 'nav-item active' : 'nav-item'} onClick={() => { setError(''); setScreen('history'); }} aria-label="Match history" title="Match history">
+            <Clock3 size={17} /><span>Match history</span>
+          </button>
+          <button className={screen === 'settings' ? 'nav-item active' : 'nav-item'} onClick={() => { setError(''); setScreen('settings'); }} aria-label="Settings" title="Settings">
+            <SettingsIcon size={17} /><span>Settings</span>
           </button>
         </nav>
         <div className="sidebar-bottom">
           <div className="offline-chip"><span className="online-dot" /> Local &amp; offline</div>
-          <p>Every match, right here.<br />Your data stays on this device.</p>
+          <p>Every match, right here.<br />Match data stays on this device.</p>
         </div>
       </aside>
 
@@ -231,9 +329,26 @@ function App() {
           <div className="breadcrumb">COURTSIDE <span>/</span> {screen === 'home' ? 'OVERVIEW' : screen.replace('-', ' ').toUpperCase()}</div>
           <div className="topline-actions">
             <div className="local-status"><span className="online-dot" /> LOCAL DATABASE</div>
+            {!isAppInstalled && (
+              <button
+                className="install-app-button"
+                type="button"
+                onClick={handleInstall}
+                aria-label={installPrompt ? 'Install Volley app' : 'Show how to install Volley'}
+                title="Install Volley"
+              >
+                <Download size={14} /><span>INSTALL APP</span>
+              </button>
+            )}
             <UserButton />
           </div>
         </div>
+        {installMessage && (
+          <div className="install-message" role="status">
+            <span>{installMessage}</span>
+            <button type="button" onClick={() => setInstallMessage('')} aria-label="Dismiss install message">×</button>
+          </div>
+        )}
         {error && (
           <div className="error-banner" role="alert">
             <span>{error}</span>
@@ -298,7 +413,7 @@ function App() {
                   {matches.slice(0, 4).map((match) => (
                     <button className="recent-row" key={match.id} onClick={() => openMatch(match)}>
                       <div className="recent-match"><span>{match.teams.A}</span><b>vs</b><span>{match.teams.B}</span></div>
-                      <div className="recent-meta"><span className={`status-dot ${match.status}`} />{match.status === 'completed' ? 'COMPLETED' : 'IN PLAY'}<i />{formatDate(match.createdAt)}</div>
+                      <div className="recent-meta"><span className={`status-dot ${match.status}`} />{match.status === 'completed' ? 'COMPLETED' : match.status === 'scheduled' ? 'READY' : 'IN PLAY'}<i />{formatDate(match.createdAt)}</div>
                       <ChevronRight className="recent-chevron" size={17} />
                     </button>
                   ))}
@@ -335,13 +450,42 @@ function App() {
               </div>
               <div className="settings-title"><span>MATCH RULES</span><i /></div>
               <div className="settings-grid">
-                <label className="setting-field"><span>BEST OF</span><select value={form.settings.bestOf} onChange={(event) => updateSetting('bestOf', event.target.value)}><option value="3">3 sets</option><option value="5">5 sets</option></select></label>
+                <label className="setting-field"><span>MATCH LENGTH</span><select value={form.settings.bestOf} onChange={(event) => updateSetting('bestOf', event.target.value)}><option value="1">1 set</option><option value="3">Best of 3 sets</option><option value="5">Best of 5 sets</option></select></label>
                 <label className="setting-field"><span>POINTS PER SET</span><input type="number" min="5" max="99" value={form.settings.pointsPerSet} onChange={(event) => updateSetting('pointsPerSet', event.target.value)} /></label>
                 <label className="setting-field"><span>DECIDING SET</span><input type="number" min="5" max="99" value={form.settings.tieBreakPoints} onChange={(event) => updateSetting('tieBreakPoints', event.target.value)} /></label>
                 <label className="setting-field"><span>WIN BY</span><input type="number" min="2" max="10" value={form.settings.winBy} onChange={(event) => updateSetting('winBy', event.target.value)} /></label>
               </div>
-              <p className="rules-note"><CircleHelp size={15} /> A set must be won by at least {form.settings.winBy}; the deciding set is played to {form.settings.tieBreakPoints}.</p>
+              <p className="rules-note"><CircleHelp size={15} /> {form.settings.bestOf === 1
+                ? `One set to ${form.settings.pointsPerSet}; win by ${form.settings.winBy}.`
+                : `Sets require a ${form.settings.winBy}-point lead; the deciding set is played to ${form.settings.tieBreakPoints}.`}</p>
               <div className="form-actions"><span>Saved locally as you play.</span><button className="primary-button" disabled={isSaving}>{isSaving ? 'CREATING...' : 'START MATCH'} <ArrowRight size={16} /></button></div>
+            </form>
+          </>
+        )}
+
+        {screen === 'settings' && (
+          <>
+            {pageHeader('YOUR WORKSPACE / PREFERENCES', 'Make it yours.')}
+            <form className="form-panel preferences-panel" onSubmit={saveSettings}>
+              <div className="form-intro"><SettingsIcon size={20} /><div><strong>Set up your courtside workspace.</strong><span>These preferences stay saved on this device.</span></div></div>
+              <div className="settings-title"><span>APPEARANCE</span><i /></div>
+              <div className="theme-options" role="group" aria-label="Color theme">
+                <button className={preferences.theme === 'dark' ? 'theme-option selected' : 'theme-option'} type="button" onClick={() => setPreferences((current) => ({ ...current, theme: 'dark' }))}>
+                  <Moon size={18} /><span><strong>Night court</strong><small>Dark theme</small></span>{preferences.theme === 'dark' && <Check size={16} />}
+                </button>
+                <button className={preferences.theme === 'light' ? 'theme-option selected' : 'theme-option'} type="button" onClick={() => setPreferences((current) => ({ ...current, theme: 'light' }))}>
+                  <Sun size={18} /><span><strong>Day court</strong><small>Light theme</small></span>{preferences.theme === 'light' && <Check size={16} />}
+                </button>
+              </div>
+              <div className="settings-title preferences-rules-title"><span>DEFAULT MATCH RULES</span><i /></div>
+              <div className="settings-grid">
+                <label className="setting-field"><span>MATCH LENGTH</span><select value={settingsDraft.bestOf} onChange={(event) => updateSettingsDraft('bestOf', event.target.value)}><option value="1">1 set</option><option value="3">Best of 3 sets</option><option value="5">Best of 5 sets</option></select></label>
+                <label className="setting-field"><span>POINTS PER SET</span><input type="number" min="5" max="99" value={settingsDraft.pointsPerSet} onChange={(event) => updateSettingsDraft('pointsPerSet', event.target.value)} /></label>
+                <label className="setting-field"><span>DECIDING SET</span><input type="number" min="5" max="99" value={settingsDraft.tieBreakPoints} onChange={(event) => updateSettingsDraft('tieBreakPoints', event.target.value)} /></label>
+                <label className="setting-field"><span>WIN BY</span><input type="number" min="2" max="10" value={settingsDraft.winBy} onChange={(event) => updateSettingsDraft('winBy', event.target.value)} /></label>
+              </div>
+              <p className="rules-note"><CircleHelp size={15} /> New matches use these defaults. You can still change rules before each match.</p>
+              <div className="form-actions"><span>Only stored in this browser.</span><button className="primary-button"><Check size={15} /> SAVE PREFERENCES</button></div>
             </form>
           </>
         )}
@@ -370,11 +514,11 @@ function App() {
           <>
             <header className="score-header">
               <button className="back-button" onClick={() => activeMatch.tournamentId && tournamentData ? setScreen('tournament') : navigateHome()}><ArrowLeft size={16} /> {activeMatch.tournamentId ? 'TOURNAMENT' : 'OVERVIEW'}</button>
-              <div className="score-match-meta"><span className={`live-badge ${activeMatch.status}`}>{activeMatch.status === 'completed' ? 'FINAL' : activeMatch.status === 'scheduled' ? 'READY' : 'LIVE'}</span><span>{activeMatch.tournamentName || 'INDIVIDUAL MATCH'}</span><i />BEST OF {activeMatch.settings.bestOf}</div>
+              <div className="score-match-meta"><span className={`live-badge ${activeMatch.status}`}>{activeMatch.status === 'completed' ? 'FINAL' : activeMatch.status === 'scheduled' ? 'READY' : 'LIVE'}</span><span>{activeMatch.tournamentName || 'INDIVIDUAL MATCH'}</span><i />{activeMatch.settings.bestOf === 1 ? '1 SET MATCH' : `BEST OF ${activeMatch.settings.bestOf}`}</div>
               <button className="undo-button" onClick={undoPoint} disabled={isSaving || activeMatch.state.history.length === 0} aria-label="Undo the last point"><RotateCcw size={15} /> UNDO</button>
             </header>
             <section className="scoreboard">
-              <div className="scoreboard-topline"><span>SET {activeMatch.state.currentSet}{activeMatch.state.currentSet === activeMatch.settings.bestOf ? ' · DECIDER' : ''}</span><span>FIRST TO {activeMatch.state.currentSet === activeMatch.settings.bestOf ? activeMatch.settings.tieBreakPoints : activeMatch.settings.pointsPerSet} · WIN BY {activeMatch.settings.winBy}</span></div>
+              <div className="scoreboard-topline"><span>SET {activeMatch.state.currentSet}{activeMatch.settings.bestOf > 1 && activeMatch.state.currentSet === activeMatch.settings.bestOf ? ' · DECIDER' : ''}</span><span>FIRST TO {activeMatch.settings.bestOf > 1 && activeMatch.state.currentSet === activeMatch.settings.bestOf ? activeMatch.settings.tieBreakPoints : activeMatch.settings.pointsPerSet} · WIN BY {activeMatch.settings.winBy}</span></div>
               {notice && <div className="celebration" role="status"><Sparkles size={17} /> {notice} <Sparkles size={17} /></div>}
               <div className="teams-score">
                 {['A', 'B'].map((side) => {
@@ -467,7 +611,7 @@ function App() {
           </>
         )}
 
-        <footer className="app-footer"><span>VOLLEY <i>·</i> MATCHDAY, MANAGED.</span><span><span className="online-dot" /> 100% LOCAL · YOUR DATA NEVER LEAVES THIS DEVICE</span></footer>
+        <footer className="app-footer"><span>VOLLEY <i>·</i> MATCHDAY, MANAGED.</span><span><span className="online-dot" /> MATCH DATA STAYS ON THIS DEVICE</span></footer>
       </main>
     </div>
   );

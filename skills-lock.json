@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "skills": {
+    "firebase-auth-basics": {
+      "source": "firebase/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/firebase-auth-basics/SKILL.md",
+      "computedHash": "77f4a6cb4e0fa51793064759a3cf24f230551e853a2ad48950f858f5b4173d11"
+    },
+    "firebase-firestore": {
+      "source": "firebase/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/firebase-firestore/SKILL.md",
+      "computedHash": "222d0cd1ebc32818ee24bd7a7bdd4da8bd88cb6042ab72a7f509421c18c5bea3"
+    },
+    "firebase-hosting-basics": {
+      "source": "firebase/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/firebase-hosting-basics/SKILL.md",
+      "computedHash": "42fa25c9b01f4aa1d3863981bf4b8de1f2541a36650df50d88c0b6d6dbbdaf6b"
+    },
+    "firebase-remote-config-basics": {
+      "source": "firebase/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/firebase-remote-config-basics/SKILL.md",
+      "computedHash": "3f30afc20c0c3f0ba1aa15d41b00a102493e3a1603254a7777235b30b03ed750"
+    }
+  }
+}
