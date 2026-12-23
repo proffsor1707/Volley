@@ -37,6 +37,10 @@ app.use((error, request, response, next) => {
   response.status(500).json({ error: 'An unexpected server error occurred.' });
 });
 
-app.listen(port, '127.0.0.1', () => {
-  console.log(`Volleyball API listening on http://127.0.0.1:${port}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(port, () => {
+    console.log(`Volleyball API listening on http://localhost:${port}`);
+  });
+}
+
+export default app;

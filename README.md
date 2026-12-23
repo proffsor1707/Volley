@@ -1,6 +1,6 @@
 # Volleyball Scorer
 
-A local-first volleyball match and tournament scorer. The React interface talks only to the Express API running on your machine, and match/tournament data is stored in a local SQLite database.
+A volleyball match and tournament scorer. Local development uses SQLite; the Vercel backend uses PostgreSQL because serverless function files are not persistent.
 
 The welcome, sign-in, and sign-up screens use the existing Clerk application. Add its **publishable** key to `frontend/.env.local` as `VITE_CLERK_PUBLISHABLE_KEY=...`; never put the Clerk secret key in frontend code. Clerk needs an internet connection to authenticate. After sign-in, match and tournament data continues to use the local API and SQLite database.
 
@@ -36,7 +36,7 @@ cd frontend
 npm run dev
 ```
 
-Open the local URL printed by Vite (normally `http://localhost:5173`). The API is available at `http://localhost:3001`. The scorer API and database run locally; Clerk authentication requires internet access.
+Open the local URL printed by Vite (normally `http://localhost:5173`). The API is available at `http://localhost:3001`. Local match and tournament data is stored in SQLite; Clerk authentication requires internet access.
 
 The database is created automatically at `backend/data/volleyball.sqlite` and remains there between restarts.
 
@@ -50,9 +50,11 @@ npm run build
 npm run preview
 ```
 
-Open the preview URL in a supported browser and use **Install App** or the browser's install menu. Browser install prompts vary by platform; production hosting must use HTTPS and route `/api` requests to the Express API.
+Open the preview URL in a supported browser and use **Install App** or the browser's install menu. Browser install prompts vary by platform; production hosting must use HTTPS and configure the frontend API URL and backend CORS.
 
-For Vercel backend deployments, set the project root directory to `backend`. Its `package.json` pins the runtime to Node.js 22.x so the native `better-sqlite3` dependency does not try to build against Node.js 26.
+For Vercel backend deployments, set the project root directory to `backend`. Its `package.json` pins the runtime to Node.js 22.x.
+
+Vercel functions do not persist files between invocations, so the deployed API requires a managed PostgreSQL database. Create one with a provider such as Neon or Supabase, then add its connection string as `DATABASE_URL` in the backend Vercel project's Production and Preview environment variables. Set `VITE_API_URL` in the frontend Vercel project to `https://volley-n5qe.vercel.app` and redeploy both projects. The local SQLite database is separate and is not automatically copied to PostgreSQL.
 
 ## Rules and behavior
 

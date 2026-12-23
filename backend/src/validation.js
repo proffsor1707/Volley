@@ -5,6 +5,12 @@ export class HttpError extends Error {
   }
 }
 
+export function asyncRoute(handler) {
+  return (request, response, next) => {
+    Promise.resolve(handler(request, response, next)).catch(next);
+  };
+}
+
 export function requireText(value, label, maxLength = 80) {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw new HttpError(400, `${label} is required.`);

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { changeScore, createMatch, getMatch, listMatches, undoScore } from '../services/scoring.js';
 import { advanceKnockout } from '../services/tournaments.js';
-import { HttpError, optionalNames, requireInteger, requireText } from '../validation.js';
+import { asyncRoute, HttpError, optionalNames, requireInteger, requireText } from '../validation.js';
 
 const router = Router();
 
@@ -23,18 +23,18 @@ function matchSettings(input = {}) {
   };
 }
 
-router.get('/', (request, response) => {
-  response.json(listMatches({ type: 'individual' }));
-});
+router.get('/', asyncRoute(async (request, response) => {
+  response.json(await listMatches({ type: 'individual' }));
+}));
 
-router.post('/', (request, response) => {
+router.post('/', asyncRoute(async (request, response) => {
   const body = request.body || {};
   const teamA = requireText(body.teamA, 'Team A');
   const teamB = requireText(body.teamB, 'Team B');
   if (teamA.toLocaleLowerCase() === teamB.toLocaleLowerCase()) {
     throw new HttpError(400, 'Team names must be different.');
   }
-  const match = createMatch({
+  const match = await createMatch({
     type: 'individual',
     teamA,
     teamB,
@@ -43,28 +43,28 @@ router.post('/', (request, response) => {
     settings: matchSettings(body.settings)
   });
   response.status(201).json(match);
-});
+}));
 
-router.get('/:id', (request, response) => {
-  const match = getMatch(requireInteger(request.params.id, 'Match ID', 1, Number.MAX_SAFE_INTEGER));
+router.get('/:id', asyncRoute(async (request, response) => {
+  const match = await getMatch(requireInteger(request.params.id, 'Match ID', 1, Number.MAX_SAFE_INTEGER));
   if (!match) throw new HttpError(404, 'Match not found.');
   response.json(match);
-});
+}));
 
-router.post('/:id/score', (request, response) => {
+router.post('/:id/score', asyncRoute(async (request, response) => {
   const id = requireInteger(request.params.id, 'Match ID', 1, Number.MAX_SAFE_INTEGER);
   const { side, delta } = request.body || {};
   if (!['A', 'B'].includes(side)) throw new HttpError(400, 'Side must be A or B.');
   if (delta !== 1 && delta !== -1) throw new HttpError(400, 'Score change must be one point.');
-  const match = changeScore(id, side, delta);
+  const match = await changeScore(id, side, delta);
   if (match.tournamentId && match.status === 'completed') {
-    advanceKnockout(match.tournamentId, match.roundNumber);
+    await advanceKnockout(match.tournamentId, match.roundNumber);
   }
   response.json(match);
-});
+}));
 
-router.post('/:id/undo', (request, response) => {
-  response.json(undoScore(requireInteger(request.params.id, 'Match ID', 1, Number.MAX_SAFE_INTEGER)));
-});
+router.post('/:id/undo', asyncRoute(async (request, response) => {
+  response.json(await undoScore(requireInteger(request.params.id, 'Match ID', 1, Number.MAX_SAFE_INTEGER)));
+}));
 
 export default router;

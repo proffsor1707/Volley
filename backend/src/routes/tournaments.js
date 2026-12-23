@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { createTournament, listTournaments, requireTournament } from '../services/tournaments.js';
-import { HttpError, requireText } from '../validation.js';
+import { asyncRoute, HttpError, requireText } from '../validation.js';
 
 const router = Router();
 
-router.get('/', (request, response) => {
-  response.json(listTournaments());
-});
+router.get('/', asyncRoute(async (request, response) => {
+  response.json(await listTournaments());
+}));
 
-router.post('/', (request, response) => {
+router.post('/', asyncRoute(async (request, response) => {
   const body = request.body || {};
   const name = requireText(body.name, 'Tournament name');
   if (!['round-robin', 'knockout'].includes(body.format)) {
@@ -22,13 +22,13 @@ router.post('/', (request, response) => {
   if (new Set(normalized).size !== teams.length) {
     throw new HttpError(400, 'Team names must be unique.');
   }
-  response.status(201).json(createTournament({ name, format: body.format, teams }));
-});
+  response.status(201).json(await createTournament({ name, format: body.format, teams }));
+}));
 
-router.get('/:id', (request, response) => {
+router.get('/:id', asyncRoute(async (request, response) => {
   const id = Number(request.params.id);
   if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, 'Tournament ID is invalid.');
-  response.json(requireTournament(id));
-});
+  response.json(await requireTournament(id));
+}));
 
 export default router;

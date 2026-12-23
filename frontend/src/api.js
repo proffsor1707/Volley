@@ -1,5 +1,9 @@
+const configuredApiUrl = import.meta.env.VITE_API_URL
+  || (import.meta.env.PROD ? 'https://volley-n5qe.vercel.app' : '');
+const apiBaseUrl = `${configuredApiUrl.replace(/\/+$/, '')}/api`;
+
 async function request(path, options = {}) {
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(`${apiBaseUrl}${path}`, {
     headers: { 'Content-Type': 'application/json' },
     ...options
   });
