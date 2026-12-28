@@ -1,5 +1,5 @@
 const configuredApiUrl = import.meta.env.VITE_API_URL
-  || (import.meta.env.PROD ? 'https://volley-n5qe.vercel.app' : '');
+  || (import.meta.env.PROD ? 'https://volley-backend-yfel.onrender.com' : '');
 const apiBaseUrl = `${configuredApiUrl.replace(/\/+$/, '')}/api`;
 
 async function request(path, options = {}) {

@@ -1,6 +1,6 @@
 # Volleyball Scorer
 
-A volleyball match and tournament scorer. Local development uses SQLite; the Vercel backend uses PostgreSQL because serverless function files are not persistent.
+A volleyball match and tournament scorer. Local development uses SQLite, and the deployed frontend connects to the API hosted on Render.
 
 The welcome, sign-in, and sign-up screens use the existing Clerk application. Add its **publishable** key to `frontend/.env.local` as `VITE_CLERK_PUBLISHABLE_KEY=...`; never put the Clerk secret key in frontend code. Clerk needs an internet connection to authenticate. After sign-in, match and tournament data continues to use the local API and SQLite database.
 
@@ -52,9 +52,7 @@ npm run preview
 
 Open the preview URL in a supported browser and use **Install App** or the browser's install menu. Browser install prompts vary by platform; production hosting must use HTTPS and configure the frontend API URL and backend CORS.
 
-For Vercel backend deployments, set the project root directory to `backend`. Its `package.json` pins the runtime to Node.js 22.x.
-
-Vercel functions do not persist files between invocations, so the deployed API requires a managed PostgreSQL database. Create one with a provider such as Neon or Supabase, then add its connection string as `DATABASE_URL` in the backend Vercel project's Production and Preview environment variables. Set `VITE_API_URL` in the frontend Vercel project to `https://volley-n5qe.vercel.app` and redeploy both projects. The local SQLite database is separate and is not automatically copied to PostgreSQL.
+The deployed frontend uses `https://volley-backend-yfel.onrender.com` as its API. When deploying the frontend, set `VITE_API_URL` to that URL in the hosting provider's environment variables and rebuild. The local SQLite database is separate from the deployed backend's data.
 
 ## Rules and behavior
 
