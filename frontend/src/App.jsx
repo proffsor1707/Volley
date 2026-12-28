@@ -611,7 +611,7 @@ function App() {
           </>
         )}
 
-        <footer className="app-footer"><span>VOLLEY <i>·</i> MATCHDAY, MANAGED.</span><span><span className="online-dot" /> MATCH DATA STAYS ON THIS DEVICE</span></footer>
+        <footer className="app-footer"><span>VOLLEY <i>·</i> MATCH DAY, MANAGED.</span><span><span className="online-dot" /> MATCH DATA STAYS ON THIS DEVICE</span></footer>
       </main>
     </div>
   );
