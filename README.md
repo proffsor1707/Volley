@@ -59,6 +59,7 @@ The deployed frontend uses `https://volley-backend-yfel.onrender.com` as its API
 - An individual match can be one set, best of 3, or best of 5. Standard sets use the configured target (default 25) and require the configured lead (default 2). Multi-set deciding sets use their own target (default 15); a one-set match uses the standard set target.
 - The Settings page saves the dark/light theme and default match rules in this browser. Individual match rules can still be changed before each match.
 - Point edits, completed sets, match results, and undo snapshots are persisted in SQLite.
-- Tournament round-robin schedules every team against every other team. Knockout schedules a single-elimination bracket, adds byes when needed, and generates later rounds as results are completed.
-- Tournament participants may be teams or individual players; enter one name per line.
+- Tournament round-robin schedules every team against every other team in balanced rounds; when the entrant count is odd, one team has a bye each round.
+- Knockout tournaments use a seeded single-elimination bracket. Entry order sets seed order, higher seeds receive first-round byes when needed, and later rounds are generated as results are completed.
+- Tournament fixtures show the total planned match and round counts, matchups, and bye assignments. Participants may be teams or individual players; enter one name per line.
 - Tournament standings award 2 points for a win and 0 for a loss, then sort by points, set differential, sets won, and team name.

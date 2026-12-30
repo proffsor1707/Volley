@@ -203,8 +203,13 @@ async function rollbackKnockout(queryWithTransaction, match) {
   );
   const bracket = JSON.parse(tournament.bracket_json);
   bracket.byes = Object.fromEntries(
-    Object.entries(bracket.byes).filter(([round]) => Number(round) <= match.roundNumber)
+    Object.entries(bracket.byes || {}).filter(([round]) => Number(round) <= match.roundNumber)
   );
+  if (bracket.roundSlots) {
+    bracket.roundSlots = Object.fromEntries(
+      Object.entries(bracket.roundSlots).filter(([round]) => Number(round) <= match.roundNumber)
+    );
+  }
   await queryWithTransaction(
     'UPDATE tournaments SET bracket_json = ? WHERE id = ?',
     [JSON.stringify(bracket), match.tournamentId]
@@ -226,8 +231,13 @@ function rollbackKnockoutSync(match) {
   );
   const bracket = JSON.parse(tournament.bracket_json);
   bracket.byes = Object.fromEntries(
-    Object.entries(bracket.byes).filter(([round]) => Number(round) <= match.roundNumber)
+    Object.entries(bracket.byes || {}).filter(([round]) => Number(round) <= match.roundNumber)
   );
+  if (bracket.roundSlots) {
+    bracket.roundSlots = Object.fromEntries(
+      Object.entries(bracket.roundSlots).filter(([round]) => Number(round) <= match.roundNumber)
+    );
+  }
   querySync(
     'UPDATE tournaments SET bracket_json = ? WHERE id = ?',
     [JSON.stringify(bracket), match.tournamentId]

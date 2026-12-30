@@ -47,20 +47,19 @@ function parsePlayers(value) {
   return value.split(',').map((name) => name.trim()).filter(Boolean);
 }
 
-function getKnockoutRounds(matches) {
-  const roundNumbers = [...new Set(matches.map((match) => match.roundNumber))].sort((a, b) => a - b);
-  return roundNumbers.map((roundNumber, index) => {
-    const remainingRounds = roundNumbers.length - index;
-    const label = remainingRounds === 1
+function getKnockoutRounds(tournamentData) {
+  return tournamentData.rounds.map((round) => {
+    const remainingRounds = tournamentData.roundCount - round.roundNumber + 1;
+    const label = round.roundNumber === tournamentData.roundCount
       ? 'FINAL'
-      : remainingRounds === 2
-        ? 'SEMI-FINALS'
-        : `ROUND ${roundNumber}`;
-    return {
-      roundNumber,
-      label,
-      matches: matches.filter((match) => match.roundNumber === roundNumber)
-    };
+      : round.roundNumber === 1 && round.byes.length > 0
+        ? 'PLAY-IN ROUND'
+        : remainingRounds === 2
+          ? 'SEMI-FINALS'
+          : remainingRounds === 3
+            ? 'QUARTER-FINALS'
+            : `ROUND OF ${2 ** remainingRounds}`;
+    return { ...round, label };
   });
 }
 
@@ -207,7 +206,8 @@ function App() {
       setScreen('tournament');
       setTournaments((current) => [{
         ...created.tournament,
-        matchCount: created.matches.length,
+        matchCount: created.totalMatchCount,
+        scheduledCount: created.matches.length,
         completedCount: created.matches.filter((match) => match.status === 'completed').length
       }, ...current]);
       setTournamentForm({ name: '', format: 'round-robin', teams: '' });
@@ -536,13 +536,13 @@ function App() {
               <label className="setting-field full-field"><span>TOURNAMENT NAME</span><input required maxLength="80" value={tournamentForm.name} onChange={(event) => setTournamentForm({ ...tournamentForm, name: event.target.value })} placeholder="e.g. Summer Court Classic" /></label>
               <div className="format-options" role="radiogroup" aria-label="Tournament format">
                 <button className={tournamentForm.format === 'round-robin' ? 'format-option selected' : 'format-option'} type="button" role="radio" aria-checked={tournamentForm.format === 'round-robin'} onClick={() => setTournamentForm({ ...tournamentForm, format: 'round-robin' })}>
-                  <span className="format-check" /><strong>Round robin</strong><small>Every team plays every other team.</small>
+                  <span className="format-check" /><strong>Round robin</strong><small>Everyone plays everyone, organized into rounds.</small>
                 </button>
                 <button className={tournamentForm.format === 'knockout' ? 'format-option selected' : 'format-option'} type="button" role="radio" aria-checked={tournamentForm.format === 'knockout'} onClick={() => setTournamentForm({ ...tournamentForm, format: 'knockout' })}>
-                  <span className="format-check" /><strong>Knockout</strong><small>Win to advance. Byes added automatically.</small>
+                  <span className="format-check" /><strong>Knockout</strong><small>Seeded bracket, visible byes, winner advances.</small>
                 </button>
               </div>
-              <label className="setting-field full-field team-textarea-label"><span>PARTICIPANTS <small>ONE TEAM OR PLAYER PER LINE · 2–24 ENTRIES</small></span><textarea required rows="7" value={tournamentForm.teams} onChange={(event) => setTournamentForm({ ...tournamentForm, teams: event.target.value })} placeholder={'Northside\nWestside\nBeach Club\nCourt Kings'} /></label>
+              <label className="setting-field full-field team-textarea-label"><span>PARTICIPANTS <small>ONE PER LINE · 2–24 ENTRIES{tournamentForm.format === 'knockout' ? ' · ENTRY ORDER SETS SEEDS' : ''}</small></span><textarea required rows="7" value={tournamentForm.teams} onChange={(event) => setTournamentForm({ ...tournamentForm, teams: event.target.value })} placeholder={'Northside\nWestside\nBeach Club\nCourt Kings'} /></label>
               <div className="form-actions"><span>Fixture scores are saved on this device.</span><button className="primary-button" disabled={isSaving}>{isSaving ? 'CREATING...' : 'CREATE TOURNAMENT'} <ArrowRight size={16} /></button></div>
             </form>
           </>
@@ -618,7 +618,7 @@ function App() {
           <>
             <header className="tournament-detail-header">
               <button className="back-button" onClick={navigateHome}><ArrowLeft size={16} /> OVERVIEW</button>
-              <div className="tournament-title-row"><div><p className="eyebrow">{tournamentData.tournament.format === 'round-robin' ? 'ROUND ROBIN' : 'KNOCKOUT'} · {tournamentData.tournament.teams.length} TEAMS</p><h1>{tournamentData.tournament.name}</h1></div><div className="tournament-total"><strong>{tournamentData.matches.filter((match) => match.status === 'completed').length}<span>/{tournamentData.matches.length}</span></strong><small>MATCHES PLAYED</small></div></div>
+              <div className="tournament-title-row"><div><p className="eyebrow">{tournamentData.tournament.format === 'round-robin' ? 'ROUND ROBIN' : 'KNOCKOUT'} · {tournamentData.tournament.teams.length} TEAMS</p><h1>{tournamentData.tournament.name}</h1></div><div className="tournament-total"><strong>{tournamentData.matches.filter((match) => match.status === 'completed').length}<span>/{tournamentData.totalMatchCount}</span></strong><small>{tournamentData.roundCount} ROUNDS · {tournamentData.totalMatchCount} MATCHES</small></div></div>
             </header>
             <section className="section-block standings-section">
               <div className="section-heading"><div><p className="eyebrow">LIVE TABLE</p><h2>Standings</h2></div><span className="section-note">2 POINTS FOR A WIN</span></div>
@@ -633,17 +633,27 @@ function App() {
               </div>
             </section>
             <section className="section-block fixtures-section">
-              <div className="section-heading"><div><p className="eyebrow">TOURNAMENT SCHEDULE</p><h2>Fixtures</h2></div><span className="section-note">{tournamentData.matches.length} TOTAL</span></div>
-              {tournamentData.matches.length === 0 ? (
-                <div className="empty-panel"><div className="empty-icon"><Award size={20} /></div><div><strong>No fixtures available.</strong><p>Fixtures will appear here when the tournament is ready.</p></div></div>
-              ) : tournamentData.tournament.format === 'knockout' ? (
+              <div className="section-heading"><div><p className="eyebrow">TOURNAMENT SCHEDULE</p><h2>Fixtures</h2></div><span className="section-note">{tournamentData.totalMatchCount} MATCHES · {tournamentData.roundCount} ROUNDS</span></div>
+              {tournamentData.tournament.format === 'knockout' ? (
                 <div className="fixture-board knockout-board" aria-label="Tournament knockout bracket">
-                  {getKnockoutRounds(tournamentData.matches).map((round) => (
+                  {getKnockoutRounds(tournamentData).map((round) => (
                     <section className="fixture-round" key={round.roundNumber}>
-                      <h3>{round.label}</h3>
+                      <div className="fixture-round-title"><h3>{round.label}</h3><small>{round.matches.length}/{round.expectedMatchCount} READY</small></div>
+                      {round.byes.length > 0 && (
+                        <div className="fixture-bye-list">
+                          <span>FIRST-ROUND BYES</span>
+                          {round.byes.map((bye) => <p key={bye.team}><strong>{bye.team}</strong>{bye.seed && <small>SEED #{bye.seed}</small>}</p>)}
+                        </div>
+                      )}
                       <div className="fixture-round-cards">
-                        {round.matches.map((match) => (
-                          <FixtureCard key={match.id} match={match} label={`MATCH ${String(match.id).padStart(2, '0')}`} onOpen={openMatch} />
+                        {round.matches.map((match, index) => <FixtureCard key={match.id} match={match} label={`MATCH ${String(index + 1).padStart(2, '0')}`} onOpen={openMatch} />)}
+                        {round.matches.length === 0 && Array.from({ length: round.expectedMatchCount }, (_, index) => (
+                          <article className="fixture-pending-card" key={`pending-${round.roundNumber}-${index}`}>
+                            <span>MATCH {String(index + 1).padStart(2, '0')} · PENDING</span>
+                            <strong>{round.matchups?.[index]?.[0] || 'Winner from previous round'}</strong>
+                            <i>vs</i>
+                            <strong>{round.matchups?.[index]?.[1] || 'Winner from previous round'}</strong>
+                          </article>
                         ))}
                       </div>
                     </section>
@@ -651,8 +661,19 @@ function App() {
                 </div>
               ) : (
                 <div className="fixture-board round-robin-board" aria-label="Tournament fixture schedule">
-                  {tournamentData.matches.map((match, index) => (
-                    <FixtureCard key={match.id} match={match} label={`FIXTURE ${String(index + 1).padStart(2, '0')}`} onOpen={openMatch} />
+                  {tournamentData.rounds.map((round) => (
+                    <section className="fixture-round" key={round.roundNumber}>
+                      <div className="fixture-round-title"><h3>ROUND {String(round.roundNumber).padStart(2, '0')}</h3><small>{round.matches.length} MATCHES</small></div>
+                      {round.byes.length > 0 && (
+                        <div className="fixture-bye-list">
+                          <span>BYE THIS ROUND</span>
+                          {round.byes.map((bye) => <p key={bye.team}><strong>{bye.team}</strong><small>NO MATCH SCHEDULED</small></p>)}
+                        </div>
+                      )}
+                      <div className="fixture-round-cards">
+                        {round.matches.map((match, index) => <FixtureCard key={match.id} match={match} label={`MATCH ${String(index + 1).padStart(2, '0')}`} onOpen={openMatch} />)}
+                      </div>
+                    </section>
                   ))}
                 </div>
               )}

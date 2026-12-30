@@ -1038,10 +1038,21 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .fixture-board { display: grid; gap: 12px; }
 .round-robin-board { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 .knockout-board { display: flex; overflow-x: auto; align-items: stretch; gap: 14px; padding: 2px 2px 10px; }
-.fixture-round { min-width: 0; }
+.fixture-round { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.018); }
 .knockout-board .fixture-round { flex: 1 0 220px; }
-.fixture-round h3 { margin: 0 0 9px; color: #899589; font-size: 8px; letter-spacing: 1px; }
+.fixture-round-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.fixture-round-title h3 { margin: 0; color: #a4afa3; font-size: 9px; letter-spacing: 1px; }
+.fixture-round-title > small { color: #778477; font-size: 7px; font-weight: 750; letter-spacing: .55px; white-space: nowrap; }
 .fixture-round-cards { display: grid; gap: 10px; }
+.fixture-bye-list { display: grid; gap: 5px; margin-bottom: 10px; padding: 9px; border: 1px solid rgba(196,242,106,.14); border-radius: 7px; background: rgba(196,242,106,.035); }
+.fixture-bye-list > span { color: var(--lime); font-size: 7px; font-weight: 800; letter-spacing: .75px; }
+.fixture-bye-list p { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-size: 9px; }
+.fixture-bye-list p strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.fixture-bye-list p small { color: #899589; font-size: 7px; white-space: nowrap; }
+.fixture-pending-card { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--line); border-radius: 9px; color: #859085; background: rgba(255,255,255,.015); font-size: 8px; }
+.fixture-pending-card > span { color: #899589; font-size: 7px; letter-spacing: .5px; }
+.fixture-pending-card > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; font-weight: 550; }
+.fixture-pending-card > i { color: #687568; font-size: 7px; font-style: normal; text-transform: uppercase; }
 .fixture-graphic-card {
   width: 100%;
   min-width: 0;
@@ -1102,6 +1113,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .app-shell[data-theme="light"] .tournament-row-icon { background: rgba(83,138,32,.09); }
 .app-shell[data-theme="light"] .fixture-graphic-card { background: #fff; }
 .app-shell[data-theme="light"] .fixture-graphic-card:hover { background: #f7faF3; }
+.app-shell[data-theme="light"] .fixture-round { background: rgba(255,255,255,.72); }
+.app-shell[data-theme="light"] .fixture-round-title h3 { color: #526250; }
+.app-shell[data-theme="light"] .fixture-round-title > small,
+.app-shell[data-theme="light"] .fixture-bye-list p small,
+.app-shell[data-theme="light"] .fixture-pending-card > span { color: #687568; }
+.app-shell[data-theme="light"] .fixture-bye-list { background: rgba(83,138,32,.045); }
+.app-shell[data-theme="light"] .fixture-pending-card { background: rgba(255,255,255,.8); }
 
 @media (max-width: 520px) {
   .dashboard-actions { flex-wrap: wrap; }
