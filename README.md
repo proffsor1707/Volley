@@ -2,7 +2,7 @@
 
 A volleyball match and tournament scorer. Local development uses SQLite, and the deployed frontend connects to the API hosted on Render.
 
-The welcome, sign-in, and sign-up screens use the existing Clerk application. Add its **publishable** key to `frontend/.env.local` as `VITE_CLERK_PUBLISHABLE_KEY=...`; never put the Clerk secret key in frontend code. Clerk needs an internet connection to authenticate. After sign-in, match and tournament data continues to use the local API and SQLite database.
+Sign-in and sign-up use the existing Clerk application. Add its **publishable** key to `frontend/.env.local` as `VITE_CLERK_PUBLISHABLE_KEY=...`; never put the Clerk secret key in frontend code. Clerk needs an internet connection to authenticate. After sign-in, match and tournament data continues to use the local API and SQLite database.
 
 ## Requirements
 

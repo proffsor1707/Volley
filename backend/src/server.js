@@ -8,6 +8,7 @@ const app = express();
 const port = Number(process.env.PORT || 3001);
 const allowedOrigins = [
   'http://localhost:5173',
+  'http://127.0.0.1:5173',
   'http://localhost:3000',
   'https://volley-puce.vercel.app',
 ];

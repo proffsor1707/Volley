@@ -1,12 +1,25 @@
 const configuredApiUrl = import.meta.env.VITE_API_URL
   || (import.meta.env.PROD ? 'https://volley-backend-yfel.onrender.com' : '');
-const apiBaseUrl = `${configuredApiUrl.replace(/\/+$/, '')}/api`;
+const apiBaseUrl = import.meta.env.DEV
+  ? ''
+  : `${configuredApiUrl.replace(/\/+$/, '')}/api`;
 
 async function request(path, options = {}) {
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options
-  });
+  let response;
+  try {
+    response = await fetch(`${apiBaseUrl}${path}`, {
+      ...options,
+      headers: {
+        Accept: 'application/json',
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...options.headers
+      }
+    });
+  } catch {
+    throw new Error(import.meta.env.DEV
+      ? 'Cannot connect to the local API. Start the backend with `cd backend` and `npm run dev`, then retry.'
+      : 'Cannot reach the volleyball API. Check your connection and try again.');
+  }
   let payload;
   try {
     payload = await response.json();

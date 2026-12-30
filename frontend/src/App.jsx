@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, Award, Check, ChevronRight, CircleHelp, Clock3, Download, Moon, Plus,
-  RotateCcw, Settings as SettingsIcon, Shield, Sparkles, Sun, Trophy, Volleyball, Zap
+  Activity, ArrowLeft, ArrowRight, ArrowUpRight, Award, Check, ChevronRight, CircleHelp, Clock3,
+  Download, LayoutDashboard, Moon, Plus, RotateCcw, Settings as SettingsIcon, Shield, Sparkles,
+  Sun, Trophy, Volleyball
 } from 'lucide-react';
 import { UserButton } from '@clerk/react';
 import { api } from './api.js';
@@ -25,7 +26,7 @@ function readPreferences() {
     };
     const bestOf = Number(savedSettings.bestOf);
     return {
-      theme: saved.theme === 'light' ? 'light' : 'dark',
+      theme: saved.theme === 'dark' ? 'dark' : 'light',
       settings: {
         bestOf: [1, 3, 5].includes(bestOf) ? bestOf : initialSettings.bestOf,
         pointsPerSet: boundedInteger(savedSettings.pointsPerSet, 5, 99, initialSettings.pointsPerSet),
@@ -34,7 +35,7 @@ function readPreferences() {
       }
     };
   } catch {
-    return { theme: 'dark', settings: { ...initialSettings } };
+    return { theme: 'light', settings: { ...initialSettings } };
   }
 }
 
@@ -44,6 +45,44 @@ function formatDate(value) {
 
 function parsePlayers(value) {
   return value.split(',').map((name) => name.trim()).filter(Boolean);
+}
+
+function getKnockoutRounds(matches) {
+  const roundNumbers = [...new Set(matches.map((match) => match.roundNumber))].sort((a, b) => a - b);
+  return roundNumbers.map((roundNumber, index) => {
+    const remainingRounds = roundNumbers.length - index;
+    const label = remainingRounds === 1
+      ? 'FINAL'
+      : remainingRounds === 2
+        ? 'SEMI-FINALS'
+        : `ROUND ${roundNumber}`;
+    return {
+      roundNumber,
+      label,
+      matches: matches.filter((match) => match.roundNumber === roundNumber)
+    };
+  });
+}
+
+function FixtureCard({ match, label, onOpen }) {
+  const completedScores = match.state.sets.map((set) => `${set.scoreA}–${set.scoreB}`).join('  ·  ');
+  const currentScore = match.status === 'in-progress' ? `${match.state.scoreA}–${match.state.scoreB}` : '';
+  const lastSet = match.state.sets.at(-1);
+  const scoreA = match.status === 'in-progress' ? match.state.scoreA : lastSet?.scoreA;
+  const scoreB = match.status === 'in-progress' ? match.state.scoreB : lastSet?.scoreB;
+  const status = match.status === 'completed' ? 'FINAL' : match.status === 'in-progress' ? 'LIVE' : 'UP NEXT';
+  return (
+    <button className="fixture-graphic-card" type="button" onClick={() => onOpen(match)}>
+      <span className="fixture-card-heading"><span>{label}</span><i className={`fixture-card-status ${match.status}`}>{status}</i></span>
+      <span className={`fixture-card-team ${match.winner === match.teams.A ? 'winner' : ''}`}>
+        <strong>{match.teams.A}</strong>{scoreA !== undefined && <b>{scoreA}</b>}
+      </span>
+      <span className={`fixture-card-team ${match.winner === match.teams.B ? 'winner' : ''}`}>
+        <strong>{match.teams.B}</strong>{scoreB !== undefined && <b>{scoreB}</b>}
+      </span>
+      <span className="fixture-card-footer">{currentScore || completedScores || 'VS'} <ArrowRight size={14} /></span>
+    </button>
+  );
 }
 
 function App() {
@@ -302,31 +341,34 @@ function App() {
   return (
     <div className="app-shell" data-theme={preferences.theme}>
       <aside className="sidebar">
-        <button className="brand" type="button" onClick={navigateHome} aria-label="Volley home">
-          <span className="brand-mark"><Volleyball size={23} strokeWidth={2.2} /></span>
-          <span>volley<span className="brand-dot">.</span></span>
+        <button className="brand" type="button" onClick={navigateHome} aria-label="MATCHDAY home">
+          <span className="brand-mark"><Volleyball size={21} strokeWidth={2.2} /></span>
+          <span>MATCHDAY</span>
         </button>
         <div className="sidebar-label">WORKSPACE</div>
         <nav className="side-nav" aria-label="Main navigation">
-          <button className={screen === 'home' ? 'nav-item active' : 'nav-item'} onClick={navigateHome} aria-label="Overview" title="Overview">
-            <Shield size={17} /><span>Overview</span>
+          <button className={screen === 'home' ? 'nav-item active' : 'nav-item'} onClick={navigateHome} aria-label="Dashboard" title="Dashboard">
+            <LayoutDashboard size={17} /><span>Dashboard</span>
           </button>
-          <button className={screen === 'history' ? 'nav-item active' : 'nav-item'} onClick={() => { setError(''); setScreen('history'); }} aria-label="Match history" title="Match history">
-            <Clock3 size={17} /><span>Match history</span>
+          <button className={screen === 'tournaments' || screen === 'tournament' || screen === 'create-tournament' ? 'nav-item active' : 'nav-item'} onClick={() => { setError(''); setScreen('tournaments'); }} aria-label="Tournaments" title="Tournaments">
+            <Trophy size={17} /><span>Tournaments</span>
+          </button>
+          <button className={screen === 'history' ? 'nav-item active' : 'nav-item'} onClick={() => { setError(''); setScreen('history'); }} aria-label="Match History" title="Match History">
+            <Clock3 size={17} /><span>Match History</span>
           </button>
           <button className={screen === 'settings' ? 'nav-item active' : 'nav-item'} onClick={() => { setError(''); setScreen('settings'); }} aria-label="Settings" title="Settings">
             <SettingsIcon size={17} /><span>Settings</span>
           </button>
         </nav>
         <div className="sidebar-bottom">
-          <div className="offline-chip"><span className="online-dot" /> Local &amp; offline</div>
-          <p>Every match, right here.<br />Match data stays on this device.</p>
+          <div className="offline-chip"><span className="online-dot" /> YOUR COURTSIDE HQ</div>
+          <p>Your matches are saved<br />on this device.</p>
         </div>
       </aside>
 
       <main className="main-content">
         <div className="topline">
-          <div className="breadcrumb">COURTSIDE <span>/</span> {screen === 'home' ? 'OVERVIEW' : screen.replace('-', ' ').toUpperCase()}</div>
+          <div className="breadcrumb">MATCHDAY <span>/</span> {screen === 'home' ? 'DASHBOARD' : screen.replace('-', ' ').toUpperCase()}</div>
           <div className="topline-actions">
             <div className="local-status"><span className="online-dot" /> LOCAL DATABASE</div>
             {!isAppInstalled && (
@@ -352,90 +394,86 @@ function App() {
         {error && (
           <div className="error-banner" role="alert">
             <span>{error}</span>
+            {screen === 'home' && <button className="error-retry" type="button" onClick={loadOverview}>RETRY</button>}
             <button type="button" onClick={() => setError('')} aria-label="Dismiss error">×</button>
           </div>
         )}
 
         {screen === 'home' && (
           <>
-            <section className="hero">
-              <div className="hero-copy">
-                <div className="hero-kicker"><span className="hero-kicker-dot" /> YOUR COURTSIDE HQ</div>
-                <h1>Make every<br /><em>point</em> count.</h1>
-                <p>Keep the game moving. Track every rally, every set, every win — all from one place.</p>
-                <div className="hero-stats">
-                  <div><strong>{matches.length}</strong><span>individual matches</span></div>
-                  <i />
-                  <div><strong>{tournaments.length}</strong><span>tournaments</span></div>
-                </div>
-              </div>
-              <div className="hero-art" aria-hidden="true">
-                <div className="orbit orbit-one" /><div className="orbit orbit-two" />
-                <div className="hero-ball"><Volleyball size={98} strokeWidth={0.9} /></div>
-                <div className="art-tag tag-top"><Zap size={14} /> LIVE SCORING</div>
-                <div className="art-tag tag-bottom">01 <span>RALLY ON</span></div>
-              </div>
-              <div className="hero-index">01 <span>—</span> 02</div>
+            {pageHeader('COURTSIDE / OVERVIEW', 'Dashboard')}
+            <section className="dashboard-stat-grid" aria-label="Matchday summary">
+              <article className="dashboard-stat-card">
+                <span className="dashboard-stat-icon"><Volleyball size={18} /></span>
+                <span className="dashboard-stat-copy"><small>INDIVIDUAL MATCHES</small><strong>{isLoading ? '—' : matches.length}</strong><span>Saved in your match history</span></span>
+              </article>
+              <article className="dashboard-stat-card">
+                <span className="dashboard-stat-icon live-stat-icon"><Activity size={18} /></span>
+                <span className="dashboard-stat-copy"><small>LIVE RIGHT NOW</small><strong>{isLoading ? '—' : matches.filter((match) => match.status === 'in-progress').length}</strong><span>Matches currently in play</span></span>
+              </article>
+              <article className="dashboard-stat-card">
+                <span className="dashboard-stat-icon tournament-stat-icon"><Trophy size={18} /></span>
+                <span className="dashboard-stat-copy"><small>YOUR TOURNAMENTS</small><strong>{isLoading ? '—' : tournaments.length}</strong><span>Hosted from this workspace</span></span>
+              </article>
             </section>
 
-            <section className="section-block mode-section">
-              <div className="section-heading">
-                <div><p className="eyebrow">CHOOSE YOUR GAME</p><h2>How are we playing?</h2></div>
-                <span className="section-note">PICK A MODE TO GET STARTED</span>
-              </div>
-              <div className="mode-grid">
-                <button className="mode-card match-card" onClick={() => { setError(''); setScreen('create-match'); }}>
-                  <div className="mode-card-top"><span className="mode-icon"><Volleyball size={20} /></span><span className="mode-number">01 / MATCH</span></div>
-                  <h3>Individual match</h3>
-                  <p>Two teams. One court. Keep the score live and let the game decide.</p>
-                  <div className="mode-footer"><span>SET UP A MATCH</span><ArrowRight size={17} /></div>
-                  <div className="card-glow" />
+            <section className="dashboard-actions-section">
+              <div className="section-heading"><div><p className="eyebrow">QUICK ACTIONS</p><h2>What would you like to do?</h2></div></div>
+              <div className="quick-action-grid">
+                <button className="quick-action-card match-action" type="button" onClick={() => { setError(''); setScreen('create-match'); }}>
+                  <span className="quick-action-icon"><Volleyball size={22} /></span>
+                  <span className="quick-action-copy"><small>LIVE SCORING</small><strong>Start a new match</strong><span>Set up teams and rules, then track every point.</span></span>
+                  <ArrowUpRight className="quick-action-arrow" size={18} />
                 </button>
-                <button className="mode-card tournament-card" onClick={() => { setError(''); setScreen('create-tournament'); }}>
-                  <div className="mode-card-top"><span className="mode-icon"><Trophy size={20} /></span><span className="mode-number">02 / TOURNAMENT</span></div>
-                  <h3>Run a tournament</h3>
-                  <p>Build your bracket, play the fixtures, and watch the standings take shape.</p>
-                  <div className="mode-footer"><span>CREATE TOURNAMENT</span><ArrowRight size={17} /></div>
-                  <div className="card-glow" />
+                <button className="quick-action-card tournament-action" type="button" onClick={() => { setError(''); setScreen('create-tournament'); }}>
+                  <span className="quick-action-icon"><Trophy size={22} /></span>
+                  <span className="quick-action-copy"><small>HOST AN EVENT</small><strong>Create a tournament</strong><span>Add teams and get a schedule built for you.</span></span>
+                  <ArrowUpRight className="quick-action-arrow" size={18} />
                 </button>
               </div>
             </section>
 
-            <section className="section-block recent-section">
-              <div className="section-heading">
-                <div><p className="eyebrow">YOUR LOCAL ARCHIVE</p><h2>Back in the game</h2></div>
-                <button className="text-link" onClick={() => setScreen('history')}>ALL MATCHES <ArrowRight size={15} /></button>
-              </div>
-              {isLoading ? <div className="loading-panel">Loading your court...</div> : matches.length === 0 ? (
-                <div className="empty-panel"><div className="empty-icon"><Sparkles size={20} /></div><div><strong>Your scoreboard is waiting.</strong><p>Start your first match and it’ll show up here.</p></div></div>
-              ) : (
-                <div className="recent-list">
-                  {matches.slice(0, 4).map((match) => (
-                    <button className="recent-row" key={match.id} onClick={() => openMatch(match)}>
-                      <div className="recent-match"><span>{match.teams.A}</span><b>vs</b><span>{match.teams.B}</span></div>
-                      <div className="recent-meta"><span className={`status-dot ${match.status}`} />{match.status === 'completed' ? 'COMPLETED' : match.status === 'scheduled' ? 'READY' : 'IN PLAY'}<i />{formatDate(match.createdAt)}</div>
-                      <ChevronRight className="recent-chevron" size={17} />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {tournaments.length > 0 && (
-              <section className="section-block tournament-list-section">
-                <div className="section-heading"><div><p className="eyebrow">ON THE CALENDAR</p><h2>Your tournaments</h2></div></div>
-                <div className="tournament-list">
-                  {tournaments.map((tournament) => (
-                    <button className="tournament-row" key={tournament.id} onClick={() => openTournament(tournament.id)}>
-                      <span className="tournament-row-icon"><Award size={18} /></span>
-                      <span className="tournament-row-name"><strong>{tournament.name}</strong><small>{tournament.format === 'round-robin' ? 'ROUND ROBIN' : 'KNOCKOUT'} · {tournament.teams.length} TEAMS</small></span>
-                      <span className="tournament-progress">{tournament.completedCount}/{tournament.matchCount} MATCHES</span>
-                      <ChevronRight size={17} />
-                    </button>
-                  ))}
-                </div>
+            <div className="dashboard-feed-grid">
+              <section className="section-block dashboard-feed-card">
+                <div className="section-heading"><div><p className="eyebrow">MATCH HISTORY</p><h2>Recent matches</h2></div><button className="text-link" onClick={() => setScreen('history')}>ALL MATCHES <ArrowRight size={15} /></button></div>
+                {isLoading ? <div className="loading-panel">Loading matches...</div> : matches.length === 0 ? (
+                  <div className="empty-panel"><div className="empty-icon"><Volleyball size={20} /></div><div><strong>No matches yet.</strong><p>Your scores and results will appear here.</p></div></div>
+                ) : <div className="recent-list">{matches.slice(0, 4).map((match) => (
+                  <button className="recent-row" key={match.id} onClick={() => openMatch(match)}>
+                    <div className="recent-match"><span>{match.teams.A}</span><b>vs</b><span>{match.teams.B}</span></div>
+                    <div className="recent-meta"><span className={`status-dot ${match.status}`} />{match.status === 'completed' ? 'COMPLETED' : match.status === 'scheduled' ? 'READY' : 'IN PLAY'}<i />{formatDate(match.createdAt)}</div>
+                    <ChevronRight className="recent-chevron" size={17} />
+                  </button>
+                ))}</div>}
               </section>
-            )}
+              <section className="section-block dashboard-feed-card">
+                <div className="section-heading"><div><p className="eyebrow">TOURNAMENTS</p><h2>Your events</h2></div><button className="text-link" onClick={() => setScreen('tournaments')}>VIEW ALL <ArrowRight size={15} /></button></div>
+                {isLoading ? <div className="loading-panel">Loading tournaments...</div> : tournaments.length === 0 ? (
+                  <div className="empty-panel"><div className="empty-icon"><Trophy size={20} /></div><div><strong>No tournaments hosted yet.</strong><p>Create one to generate fixtures and standings.</p></div></div>
+                ) : <div className="recent-list">{tournaments.slice(0, 4).map((tournament) => (
+                  <button className="recent-row dashboard-tournament-item" key={tournament.id} onClick={() => openTournament(tournament.id)}>
+                    <span className="tournament-row-icon"><Trophy size={16} /></span>
+                    <span className="tournament-row-name"><strong>{tournament.name}</strong><small>{tournament.format === 'round-robin' ? 'ROUND ROBIN' : 'KNOCKOUT'} · {tournament.teams.length} TEAMS</small></span>
+                    <ChevronRight className="recent-chevron" size={17} />
+                  </button>
+                ))}</div>}
+              </section>
+            </div>
+          </>
+        )}
+
+        {screen === 'tournaments' && (
+          <>
+            {pageHeader('YOUR SEASON / TOURNAMENTS', 'Tournaments', <button className="primary-button" onClick={() => { setError(''); setScreen('create-tournament'); }}><Plus size={16} /> Create Tournament</button>)}
+            {tournaments.length === 0 ? (
+              <div className="empty-panel large-empty"><div className="empty-icon"><Trophy size={20} /></div><div><strong>Your first tournament is waiting.</strong><p>Set the format, add your teams, and get your fixtures underway.</p></div></div>
+            ) : <div className="tournament-list tournament-view-list">{tournaments.map((tournament) => (
+              <button className="tournament-row" key={tournament.id} onClick={() => openTournament(tournament.id)}>
+                <span className="tournament-row-icon"><Award size={18} /></span>
+                <span className="tournament-row-name"><strong>{tournament.name}</strong><small>{tournament.format === 'round-robin' ? 'ROUND ROBIN' : 'KNOCKOUT'} · {tournament.teams.length} TEAMS</small></span>
+                <span className="tournament-progress">{tournament.completedCount}/{tournament.matchCount} MATCHES</span><ChevronRight size={17} />
+              </button>
+            ))}</div>}
           </>
         )}
 
@@ -556,6 +594,7 @@ function App() {
         {screen === 'history' && (
           <>
             {pageHeader('LOCAL ARCHIVE / MATCH HISTORY', 'Every match has a story.', <button className="back-button" onClick={navigateHome}><ArrowLeft size={16} /> OVERVIEW</button>)}
+            <div className="device-history-note history-device-note"><Shield size={15} /><span>This device’s history</span><i /> Match history is saved separately on each device.</div>
             {isLoading ? <div className="loading-panel">Loading match history...</div> : matches.length === 0 ? (
               <div className="empty-panel large-empty"><div className="empty-icon"><Clock3 size={20} /></div><div><strong>No matches in the archive yet.</strong><p>Your individual match results will be saved here.</p></div></div>
             ) : (
@@ -594,16 +633,26 @@ function App() {
               </div>
             </section>
             <section className="section-block fixtures-section">
-              <div className="section-heading"><div><p className="eyebrow">THE ROAD TO THE TOP</p><h2>Fixtures</h2></div><span className="section-note">{tournamentData.matches.length} TOTAL</span></div>
-              {tournamentData.matches.length === 0 ? <div className="empty-panel"><div className="empty-icon"><Award size={20} /></div><div><strong>Fixtures are on the way.</strong><p>Play the current round to unlock the next one.</p></div></div> : (
-                <div className="fixtures-list">
-                  {tournamentData.matches.map((match) => (
-                    <div className="fixture-row" key={match.id}>
-                      <span className="fixture-set">{tournamentData.tournament.format === 'knockout' ? `ROUND ${match.roundNumber}` : `FIXTURE ${String(match.id).padStart(2, '0')}`}</span>
-                      <div className="fixture-teams"><strong className={match.winner === match.teams.A ? 'fixture-winner' : ''}>{match.teams.A}</strong><span>VS</span><strong className={match.winner === match.teams.B ? 'fixture-winner' : ''}>{match.teams.B}</strong></div>
-                      <span className={`fixture-state ${match.status}`}>{match.status === 'completed' ? 'FINAL' : match.status === 'in-progress' ? 'LIVE' : 'UP NEXT'}</span>
-                      <button className="fixture-open" onClick={() => openMatch(match)} aria-label={`Open ${match.teams.A} versus ${match.teams.B}`}><ArrowRight size={16} /></button>
-                    </div>
+              <div className="section-heading"><div><p className="eyebrow">TOURNAMENT SCHEDULE</p><h2>Fixtures</h2></div><span className="section-note">{tournamentData.matches.length} TOTAL</span></div>
+              {tournamentData.matches.length === 0 ? (
+                <div className="empty-panel"><div className="empty-icon"><Award size={20} /></div><div><strong>No fixtures available.</strong><p>Fixtures will appear here when the tournament is ready.</p></div></div>
+              ) : tournamentData.tournament.format === 'knockout' ? (
+                <div className="fixture-board knockout-board" aria-label="Tournament knockout bracket">
+                  {getKnockoutRounds(tournamentData.matches).map((round) => (
+                    <section className="fixture-round" key={round.roundNumber}>
+                      <h3>{round.label}</h3>
+                      <div className="fixture-round-cards">
+                        {round.matches.map((match) => (
+                          <FixtureCard key={match.id} match={match} label={`MATCH ${String(match.id).padStart(2, '0')}`} onOpen={openMatch} />
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              ) : (
+                <div className="fixture-board round-robin-board" aria-label="Tournament fixture schedule">
+                  {tournamentData.matches.map((match, index) => (
+                    <FixtureCard key={match.id} match={match} label={`FIXTURE ${String(index + 1).padStart(2, '0')}`} onOpen={openMatch} />
                   ))}
                 </div>
               )}
@@ -611,7 +660,7 @@ function App() {
           </>
         )}
 
-        <footer className="app-footer"><span>VOLLEY <i>·</i> MATCH DAY, MANAGED.</span><span><span className="online-dot" /> MATCH DATA STAYS ON THIS DEVICE</span></footer>
+        <footer className="app-footer"><span>MATCHDAY <i>·</i> THE GAME, ORGANIZED.</span><span><span className="online-dot" /> MATCH DATA STAYS ON THIS DEVICE</span></footer>
       </main>
     </div>
   );
